@@ -1,883 +1,195 @@
 #!/usr/bin/env python3
+"""Generate an OpenStack contribution SVG card from Stackalytics.
 
+The historical stackalytics.io host is offline, so this script targets the
+opensteak-hosted rewrite (https://stackalytics.opensteak.fr). That instance
+no longer exposes the /api/1.0 JSON API; instead every page embeds its chart
+data as JSON inside a <script id="chart-data"> element, which we parse.
+"""
 import html
 import json
 import os
-import subprocess
+import re
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
+# Data source (opensteak Stackalytics rewrite).
+BASE = os.getenv("STACKALYTICS_BASE", "https://stackalytics.opensteak.fr")
 
-# ============================================================================
-# Configuration
-# ============================================================================
+# Who to report on. The opensteak instance identifies people by an internal id
+# ("a:<number>"), e.g. a:38762. STACKALYTICS_USER is only the display label.
+PERSON = os.getenv("STACKALYTICS_PERSON", "a:38762")
+USER_ID = os.getenv("STACKALYTICS_USER", "sakumbha")
 
-BASE = "https://www.stackalytics.io"
-OUTPUT = Path("card.svg")
+# Metric to chart. Valid values on this instance: commits, loc, reviews,
+# core_reviews, approvals, patchsets. (person-day no longer exists.)
+METRIC = os.getenv("STACKALYTICS_METRIC", "patchsets")
 
-USER = os.environ.get("STACKALYTICS_USER", "sakumbha")
+# Releases to include (comma-separated). Must match the instance's labels.
+RELEASES = [
+    r.strip()
+    for r in os.getenv(
+        "STACKALYTICS_RELEASES",
+        "2027.1 Indri,2026.2 Hibiscus,2026.1 Gazpacho",
+    ).split(",")
+    if r.strip()
+]
 
-STACKALYTICS_URL = (
-    f"{BASE}/?user_id={urllib.parse.quote(USER)}"
-    f"&metric=patches"
+# Projects to break out on the card, mapped to their full repository names.
+PROJECTS = {
+    "glance": "openstack/glance",
+    "manila": "openstack/manila",
+}
+
+OUT = Path("card.svg")
+
+_CHART_DATA_RE = re.compile(
+    r'<script[^>]*id="chart-data"[^>]*>(.*?)</script>', re.DOTALL
 )
 
 
-# ============================================================================
-# Theme
-# ============================================================================
+def fetch_chart_data(project=None):
+    """Fetch a page and return the embedded #chart-data JSON as a dict."""
+    params = [("metric", METRIC), ("person", PERSON)]
+    for release in RELEASES:
+        params.append(("release", release))
+    if project:
+        params.append(("project", project))
 
-BG = "#0d1117"
-CARD = "#161b22"
-CARD_ALT = "#0f1419"
-
-BORDER = "#30363d"
-BORDER_LIGHT = "#21262d"
-
-TEXT = "#f0f6fc"
-MUTED = "#8b949e"
-
-GREEN = "#3fb950"
-BRIGHT_GREEN = "#56d364"
-DARK_GREEN = "#238636"
-
-GREEN_BG = "#102116"
-GREEN_BORDER = "#24552f"
-
-
-# ============================================================================
-# Stackalytics
-# ============================================================================
-
-def get_json(path, params):
-    """Fetch JSON from Stackalytics."""
-
-    url = f"{BASE}{path}?{urllib.parse.urlencode(params)}"
-
-    print(f"Fetching: {url}")
-
-    try:
-        result = subprocess.run(
-            [
-                "curl",
-                "--fail",
-                "--silent",
-                "--show-error",
-                "--location",
-
-                # Stackalytics currently has a certificate-chain
-                # issue on Ubuntu/GitHub Actions.
-                "--insecure",
-
-                "--connect-timeout",
-                "15",
-
-                "--max-time",
-                "120",
-
-                "--retry",
-                "3",
-
-                "--retry-delay",
-                "3",
-
-                "--retry-all-errors",
-
-                "--user-agent",
-                "openstack-stats-card/1.0",
-
-                url,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=135,
-            check=True,
-        )
-
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
-            "Stackalytics API timed out after 135 seconds.\n"
-            "The Stackalytics patches endpoint may be temporarily slow "
-            "or unavailable."
-        ) from exc
-
-    except subprocess.CalledProcessError as exc:
-        stderr = (exc.stderr or "").strip()
-
-        raise RuntimeError(
-            "Stackalytics API request failed.\n"
-            f"curl exit code: {exc.returncode}\n"
-            f"curl error: {stderr}"
-        ) from exc
-
-    try:
-        return json.loads(result.stdout)
-
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(
-            "Stackalytics returned invalid JSON."
-        ) from exc
-
-
-def get_project_stats():
-    """Return patch-set statistics grouped by OpenStack module."""
-
-    data = get_json(
-        "/api/1.0/stats/modules",
-        {
-            "release": "all",
-            "metric": "patches",
-            "project_type": "openstack",
-            "user_id": USER,
-        },
+    url = f"{BASE}/?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "openstack-stats-card/2.0"}
     )
+    with urllib.request.urlopen(req, timeout=30) as response:
+        page = response.read().decode("utf-8", "replace")
 
-    stats = data.get("stats", [])
-
-    if not stats:
-        raise RuntimeError(
-            "Stackalytics returned no project statistics."
-        )
-
-    projects = []
-
-    for item in stats:
-        name = item.get("name")
-        value = item.get("metric", 0)
-
-        if not name:
-            continue
-
-        try:
-            value = float(value)
-        except (TypeError, ValueError):
-            continue
-
-        projects.append(
-            {
-                "name": name,
-                "value": value,
-            }
-        )
-
-    projects.sort(
-        key=lambda project: project["value"],
-        reverse=True,
-    )
-
-    return projects
+    match = _CHART_DATA_RE.search(page)
+    if not match:
+        raise RuntimeError(f"No chart-data found at {url}")
+    return json.loads(match.group(1))
 
 
-# ============================================================================
-# Helpers
-# ============================================================================
-
-def fmt(value):
-    """Format numeric values without unnecessary decimals."""
-
-    if value == int(value):
-        return str(int(value))
-
-    return f"{value:.1f}"
+def total_from(data):
+    """Sum the weekly timeline buckets into a single total."""
+    return sum(float(p.get("value", 0)) for p in data.get("timeline", []))
 
 
 def esc(value):
-    """Escape XML/SVG content."""
+    return html.escape(str(value), quote=True)
 
-    return html.escape(
-        str(value),
-        quote=True,
-    )
 
+def fmt(value):
+    try:
+        n = float(value)
+        if n.is_integer():
+            return str(int(n))
+        return f"{n:.1f}"
+    except Exception:
+        return "0"
 
-def add_text(
-    svg,
-    x,
-    y,
-    text,
-    size=16,
-    color=TEXT,
-    weight="400",
-    anchor="start",
-    letter_spacing=0,
-):
-    """Add SVG text."""
-
-    spacing = ""
-
-    if letter_spacing:
-        spacing = f' letter-spacing="{letter_spacing}px"'
-
-    svg.append(
-        f'<text '
-        f'x="{x}" '
-        f'y="{y}" '
-        f'text-anchor="{anchor}" '
-        f'font-family="Arial, Helvetica, sans-serif" '
-        f'font-size="{size}" '
-        f'font-weight="{weight}" '
-        f'fill="{color}"'
-        f'{spacing}>'
-        f'{esc(text)}'
-        f'</text>'
-    )
-
-
-def add_rect(
-    svg,
-    x,
-    y,
-    width,
-    height,
-    fill,
-    radius=10,
-    stroke=None,
-):
-    """Add SVG rounded rectangle."""
-
-    stroke_attr = ""
-
-    if stroke:
-        stroke_attr = f' stroke="{stroke}"'
-
-    svg.append(
-        f'<rect '
-        f'x="{x}" '
-        f'y="{y}" '
-        f'width="{width}" '
-        f'height="{height}" '
-        f'rx="{radius}" '
-        f'fill="{fill}"'
-        f'{stroke_attr}/>'
-    )
-
-
-def add_line(
-    svg,
-    x1,
-    y1,
-    x2,
-    y2,
-    color=BORDER_LIGHT,
-    width=1,
-):
-    """Add SVG line."""
-
-    svg.append(
-        f'<line '
-        f'x1="{x1}" '
-        f'y1="{y1}" '
-        f'x2="{x2}" '
-        f'y2="{y2}" '
-        f'stroke="{color}" '
-        f'stroke-width="{width}"/>'
-    )
-
-
-# ============================================================================
-# Project lookup
-# ============================================================================
-
-def project_value(projects, name):
-    """Find a project by name."""
-
-    for project in projects:
-        if project["name"].lower() == name.lower():
-            return project["value"]
-
-    return 0
-
-
-# ============================================================================
-# SVG generation
-# ============================================================================
-
-def build_svg(projects):
-    """Build the OpenStack contributor profile card."""
-
-    glance = project_value(projects, "glance")
-    manila = project_value(projects, "manila")
-
-    total = sum(
-        project["value"]
-        for project in projects
-    )
-
-    supporting = max(
-        0,
-        total - glance - manila,
-    )
-
-    # Supporting repositories to show.
-    supporting_projects = [
-        project["name"]
-        for project in projects
-        if project["name"].lower()
-        not in {"glance", "manila"}
-    ]
-
-    # Show at most four names.
-    supporting_display = supporting_projects[:4]
-
-    if len(supporting_projects) > 4:
-        supporting_display.append("…")
-
-    # ------------------------------------------------------------------------
-    # Canvas
-    # ------------------------------------------------------------------------
-
-    width = 960
-    height = 570
-
-    svg = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        (
-            f'<svg '
-            f'xmlns="http://www.w3.org/2000/svg" '
-            f'width="{width}" '
-            f'height="{height}" '
-            f'viewBox="0 0 {width} {height}">'
-        ),
-    ]
-
-    # ------------------------------------------------------------------------
-    # Background
-    # ------------------------------------------------------------------------
-
-    add_rect(
-        svg,
-        1,
-        1,
-        width - 2,
-        height - 2,
-        BG,
-        radius=20,
-        stroke=BORDER,
-    )
-
-    # Green left accent.
-    add_rect(
-        svg,
-        1,
-        1,
-        7,
-        height - 2,
-        GREEN,
-        radius=4,
-    )
-
-    # ------------------------------------------------------------------------
-    # Header
-    # ------------------------------------------------------------------------
-
-    add_text(
-        svg,
-        40,
-        40,
-        "OPENSTACK CONTRIBUTOR",
-        size=12,
-        color=MUTED,
-        weight="700",
-        letter_spacing=1.2,
-    )
-
-    add_text(
-        svg,
-        40,
-        76,
-        "Sahil Kumbhar",
-        size=28,
-        color=TEXT,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        40,
-        100,
-        f"@{USER}",
-        size=14,
-        color=MUTED,
-    )
-
-    # Upstream badge.
-    add_rect(
-        svg,
-        795,
-        28,
-        115,
-        32,
-        GREEN_BG,
-        radius=16,
-        stroke=GREEN_BORDER,
-    )
-
-    add_text(
-        svg,
-        852,
-        49,
-        "UPSTREAM",
-        size=11,
-        color=BRIGHT_GREEN,
-        weight="700",
-        anchor="middle",
-        letter_spacing=0.8,
-    )
-
-    # ------------------------------------------------------------------------
-    # Top statistics
-    # ------------------------------------------------------------------------
-
-    top_y = 125
-    box_h = 92
-
-    # Total.
-    add_rect(
-        svg,
-        40,
-        top_y,
-        275,
-        box_h,
-        CARD,
-        radius=13,
-        stroke=BORDER_LIGHT,
-    )
-
-    add_text(
-        svg,
-        62,
-        top_y + 39,
-        fmt(total),
-        size=34,
-        color=TEXT,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        62,
-        top_y + 68,
-        "patch sets",
-        size=13,
-        color=MUTED,
-        weight="600",
-    )
-
-    # Manila.
-    add_rect(
-        svg,
-        330,
-        top_y,
-        275,
-        box_h,
-        GREEN_BG,
-        radius=13,
-        stroke=GREEN_BORDER,
-    )
-
-    add_text(
-        svg,
-        352,
-        top_y + 39,
-        fmt(manila),
-        size=34,
-        color=BRIGHT_GREEN,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        352,
-        top_y + 68,
-        "Manila patch sets",
-        size=13,
-        color=MUTED,
-        weight="600",
-    )
-
-    # Projects.
-    add_rect(
-        svg,
-        620,
-        top_y,
-        290,
-        box_h,
-        CARD,
-        radius=13,
-        stroke=BORDER_LIGHT,
-    )
-
-    add_text(
-        svg,
-        642,
-        top_y + 39,
-        "2",
-        size=34,
-        color=TEXT,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        642,
-        top_y + 68,
-        "core OpenStack projects",
-        size=13,
-        color=MUTED,
-        weight="600",
-    )
-
-    # ------------------------------------------------------------------------
-    # Current focus
-    # ------------------------------------------------------------------------
-
-    add_text(
-        svg,
-        40,
-        258,
-        "CURRENT FOCUS",
-        size=12,
-        color=MUTED,
-        weight="700",
-        letter_spacing=1.1,
-    )
-
-    # Focus card.
-    add_rect(
-        svg,
-        40,
-        278,
-        870,
-        92,
-        CARD,
-        radius=14,
-        stroke=BORDER,
-    )
-
-    # Green indicator.
-    add_rect(
-        svg,
-        40,
-        278,
-        5,
-        92,
-        GREEN,
-        radius=3,
-    )
-
-    # Manila icon / marker.
-    add_rect(
-        svg,
-        64,
-        299,
-        38,
-        38,
-        GREEN_BG,
-        radius=10,
-        stroke=GREEN_BORDER,
-    )
-
-    add_text(
-        svg,
-        83,
-        325,
-        "M",
-        size=18,
-        color=BRIGHT_GREEN,
-        weight="700",
-        anchor="middle",
-    )
-
-    add_text(
-        svg,
-        120,
-        313,
-        "Manila",
-        size=21,
-        color=BRIGHT_GREEN,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        120,
-        337,
-        "Shared File Systems Service",
-        size=13,
-        color=MUTED,
-    )
-
-    add_text(
-        svg,
-        875,
-        317,
-        fmt(manila),
-        size=27,
-        color=TEXT,
-        weight="700",
-        anchor="end",
-    )
-
-    add_text(
-        svg,
-        875,
-        341,
-        "patch sets",
-        size=12,
-        color=MUTED,
-        anchor="end",
-    )
-
-    # ------------------------------------------------------------------------
-    # OpenStack projects
-    # ------------------------------------------------------------------------
-
-    add_text(
-        svg,
-        40,
-        404,
-        "OPENSTACK PROJECTS",
-        size=12,
-        color=MUTED,
-        weight="700",
-        letter_spacing=1.1,
-    )
-
-    # Glance card.
-    add_rect(
-        svg,
-        40,
-        424,
-        425,
-        72,
-        CARD,
-        radius=12,
-        stroke=BORDER_LIGHT,
-    )
-
-    add_text(
-        svg,
-        62,
-        450,
-        "Glance",
-        size=16,
-        color=TEXT,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        62,
-        475,
-        "Image Service",
-        size=12,
-        color=MUTED,
-    )
-
-    add_text(
-        svg,
-        435,
-        456,
-        fmt(glance),
-        size=23,
-        color=TEXT,
-        weight="700",
-        anchor="end",
-    )
-
-    add_text(
-        svg,
-        435,
-        477,
-        "patch sets",
-        size=11,
-        color=MUTED,
-        anchor="end",
-    )
-
-    # Manila card.
-    add_rect(
-        svg,
-        485,
-        424,
-        425,
-        72,
-        GREEN_BG,
-        radius=12,
-        stroke=GREEN_BORDER,
-    )
-
-    add_text(
-        svg,
-        507,
-        450,
-        "Manila",
-        size=16,
-        color=BRIGHT_GREEN,
-        weight="700",
-    )
-
-    add_text(
-        svg,
-        507,
-        475,
-        "Shared File Systems Service",
-        size=12,
-        color=MUTED,
-    )
-
-    add_text(
-        svg,
-        880,
-        456,
-        fmt(manila),
-        size=23,
-        color=BRIGHT_GREEN,
-        weight="700",
-        anchor="end",
-    )
-
-    add_text(
-        svg,
-        880,
-        477,
-        "patch sets",
-        size=11,
-        color=MUTED,
-        anchor="end",
-    )
-
-    # ------------------------------------------------------------------------
-    # Supporting repositories
-    # ------------------------------------------------------------------------
-
-    add_text(
-        svg,
-        40,
-        524,
-        "SUPPORTING OPENSTACK",
-        size=11,
-        color=MUTED,
-        weight="700",
-        letter_spacing=1,
-    )
-
-    supporting_text = "  ·  ".join(
-        supporting_display
-    )
-
-    if not supporting_text:
-        supporting_text = "Additional OpenStack contributions"
-
-    add_text(
-        svg,
-        200,
-        524,
-        supporting_text,
-        size=11,
-        color=MUTED,
-    )
-
-    # ------------------------------------------------------------------------
-    # Footer
-    # ------------------------------------------------------------------------
-
-    add_line(
-        svg,
-        40,
-        540,
-        910,
-        540,
-    )
-
-    add_text(
-        svg,
-        40,
-        558,
-        "OpenStack upstream development · Glance · Manila",
-        size=10,
-        color=MUTED,
-    )
-
-    safe_url = html.escape(
-        STACKALYTICS_URL,
-        quote=True,
-    )
-
-    svg.append(
-        f'<a href="{safe_url}" target="_blank">'
-        '<text '
-        'x="910" '
-        'y="558" '
-        'text-anchor="end" '
-        'font-family="Arial, Helvetica, sans-serif" '
-        'font-size="10" '
-        'font-weight="600" '
-        f'fill="{BRIGHT_GREEN}">'
-        'View Stackalytics →'
-        '</text>'
-        '</a>'
-    )
-
-    svg.append("</svg>")
-
-    return "\n".join(svg)
-
-
-# ============================================================================
-# Main
-# ============================================================================
 
 def main():
+    total = total_from(fetch_chart_data())
+
+    values = {}
+    for label, repo in PROJECTS.items():
+        values[label] = total_from(fetch_chart_data(project=repo))
+
+    glance = values.get("glance", 0.0)
+    manila = values.get("manila", 0.0)
+    other = max(total - (glance + manila), 0.0)
+
+    if total <= 0:
+        glance_pct = manila_pct = 0
+    else:
+        glance_pct = round(glance / total * 100)
+        manila_pct = round(manila / total * 100)
+
+    # Card dimensions are intentionally compact for a GitHub profile README.
+    W, H = 980, 300
+    bar_max = 420
+    glance_w = int(bar_max * (glance / max(max(glance, manila), 1)))
+    manila_w = int(bar_max * (manila / max(max(glance, manila), 1)))
+
+    # Build the link so a click lands on the exact filtered view: metric,
+    # each release, then the (empty) namespace/project/company fields and the
+    # person id -- matching the Stackalytics UI's own query string order.
+    stats_params = [("metric", METRIC)]
+    for release in RELEASES:
+        stats_params.append(("release", release))
+    stats_params += [
+        ("namespace", ""),
+        ("project", ""),
+        ("company", ""),
+        ("person", PERSON),
+    ]
+    stats_url = f"{BASE}/?{urllib.parse.urlencode(stats_params)}"
+
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="title desc">
+  <title id="title">OpenStack contribution statistics for {esc(USER_ID)}</title>
+  <desc id="desc">Stackalytics patch-set contribution statistics, including Glance and Manila.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2f81f7"/>
+      <stop offset="1" stop-color="#58a6ff"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2ea043"/>
+      <stop offset="1" stop-color="#56d364"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="978" height="298" rx="18" fill="url(#bg)" stroke="#30363d" stroke-width="2"/>
+
+  <!-- Header -->
+  <rect x="28" y="28" width="58" height="58" rx="14" fill="#fff"/>
+  <text x="57" y="64" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#da2b4d">S</text>
+  <text x="104" y="52" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="700" fill="#f0f6fc">OpenStack Contributor</text>
+  <text x="104" y="77" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#8b949e">Stackalytics · {esc(USER_ID)}</text>
+  <rect x="816" y="35" width="126" height="34" rx="17" fill="#0d3b20" stroke="#238636"/>
+  <text x="879" y="58" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#56d364">↗ Upstream</text>
+
+  <!-- Left metric -->
+  <text x="32" y="135" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#8b949e">TOTAL PATCH SETS</text>
+  <text x="32" y="188" font-family="Arial,Helvetica,sans-serif" font-size="52" font-weight="700" fill="#f0f6fc">{fmt(total)}</text>
+  <text x="34" y="214" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#8b949e">OpenStack contribution activity</text>
+  <text x="34" y="255" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#c9d1d9">Glance → Manila</text>
+
+  <line x1="300" y1="106" x2="300" y2="268" stroke="#30363d"/>
+
+  <!-- Projects -->
+  <text x="330" y="135" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#8b949e">CONTRIBUTIONS BY PROJECT</text>
+
+  <text x="330" y="169" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">Glance</text>
+  <text x="900" y="169" text-anchor="end" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">{fmt(glance)}</text>
+  <rect x="330" y="181" width="570" height="12" rx="6" fill="#21262d"/>
+  <rect x="330" y="181" width="{glance_w}" height="12" rx="6" fill="url(#blue)"/>
+  <text x="914" y="191" font-family="Arial,Helvetica,sans-serif" font-size="12" fill="#8b949e">{glance_pct}%</text>
+
+  <text x="330" y="226" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">Manila</text>
+  <text x="900" y="226" text-anchor="end" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">{fmt(manila)}</text>
+  <rect x="330" y="238" width="570" height="12" rx="6" fill="#21262d"/>
+  <rect x="330" y="238" width="{manila_w}" height="12" rx="6" fill="url(#green)"/>
+  <text x="914" y="248" font-family="Arial,Helvetica,sans-serif" font-size="12" fill="#8b949e">{manila_pct}%</text>
+
+  <a href="{esc(stats_url)}">
+    <rect x="690" y="262" width="250" height="28" rx="14" fill="none" stroke="#484f58"/>
+    <text x="815" y="281" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="600" fill="#c9d1d9">View full Stackalytics stats ↗</text>
+  </a>
+
+  <!-- Tiny note -->
+  <text x="32" y="285" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#6e7681">Data: Stackalytics (opensteak) · updated by GitHub Actions</text>
+</svg>
+'''
+    OUT.write_text(svg, encoding="utf-8")
     print(
-        f"Generating OpenStack contributor card for: {USER}"
+        f"Generated {OUT}: total={total:.2f}, glance={glance:.2f}, "
+        f"manila={manila:.2f}, other={other:.2f}"
     )
-
-    projects = get_project_stats()
-
-    print("\nStackalytics project statistics:")
-
-    for project in projects:
-        print(
-            f"  {project['name']}: "
-            f"{fmt(project['value'])} patch sets"
-        )
-
-    # ------------------------------------------------------------------------
-    # Important values
-    # ------------------------------------------------------------------------
-
-    glance = project_value(projects, "glance")
-    manila = project_value(projects, "manila")
-
-    total = sum(
-        project["value"]
-        for project in projects
-    )
-
-    supporting = max(
-        0,
-        total - glance - manila,
-    )
-
-    print("\nCard statistics:")
-    print(f"  Total patch sets: {fmt(total)}")
-    print(f"  Glance: {fmt(glance)}")
-    print(f"  Manila: {fmt(manila)}")
-    print(f"  Supporting OpenStack: {fmt(supporting)}")
-
-    # ------------------------------------------------------------------------
-    # Generate card
-    # ------------------------------------------------------------------------
-
-    svg = build_svg(projects)
-
-    OUTPUT.write_text(
-        svg,
-        encoding="utf-8",
-    )
-
-    print(f"\nGenerated: {OUTPUT}")
 
 
 if __name__ == "__main__":
