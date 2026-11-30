@@ -3,7 +3,7 @@ name: Update OpenStack contribution card
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * 1" # Every Monday at 03:17 UTC
 
 permissions:
   contents: write
@@ -11,24 +11,23 @@ permissions:
 jobs:
   update-card:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
       - name: Generate card
         env:
+          STACKALYTICS_BASE: https://stackalytics.opensteak.fr
           STACKALYTICS_USER: sakumbha
+          STACKALYTICS_PERSON: "a:38762"
+          STACKALYTICS_METRIC: patchsets
+          STACKALYTICS_RELEASES: "2027.1 Indri,2026.2 Hibiscus,2026.1 Gazpacho"
         run: python3 generate_card.py
 
       - name: Commit updated card
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git add card.svg
-
-          git diff --cached --quiet || \
-            git commit -m "chore: update OpenStack contribution card"
-
+          git diff --cached --quiet || git commit -m "chore: update OpenStack contribution card"
           git push
