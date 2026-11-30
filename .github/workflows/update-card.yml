@@ -21,7 +21,7 @@ jobs:
           STACKALYTICS_USER: sakumbha
           STACKALYTICS_PERSON: "a:38762"
           STACKALYTICS_METRIC: patchsets
-          STACKALYTICS_RELEASES: "2027.1 Indri,2026.2 Hibiscus,2026.1 Gazpacho"
+          # STACKALYTICS_RELEASES: "2027.1 Indri,2026.2 Hibiscus,2026.1 Gazpacho" (Using all time releases)
         run: python3 generate_card.py
 
       - name: Commit updated card
