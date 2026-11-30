@@ -1,58 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="980" height="300" viewBox="0 0 980 300" role="img" aria-labelledby="title desc">
-  <title id="title">OpenStack contribution statistics for sakumbha</title>
-  <desc id="desc">Stackalytics patch-set contribution statistics, including Glance and Manila.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="380" viewBox="0 0 860 380" role="img" aria-labelledby="title desc">
+  <title id="title">OpenStack contribution statistics for Sahil Kumbhar</title>
+  <desc id="desc">Stackalytics patch sets: timeline and projects.</desc>
+
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d1117"/>
-      <stop offset="1" stop-color="#111827"/>
+    <linearGradient id="accentH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#58a6ff"/>
+      <stop offset="1" stop-color="#56d364"/>
     </linearGradient>
-    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2f81f7"/>
-      <stop offset="1" stop-color="#58a6ff"/>
-    </linearGradient>
-    <linearGradient id="green" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2ea043"/>
+    <linearGradient id="accentV" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#58a6ff"/>
       <stop offset="1" stop-color="#56d364"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="978" height="298" rx="18" fill="url(#bg)" stroke="#30363d" stroke-width="2"/>
+
+  <rect x="0" y="0" width="860" height="380" rx="12" fill="#010409"/>
+  <rect x="1" y="1" width="858" height="378" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
 
   <!-- Header -->
-  <rect x="28" y="28" width="58" height="58" rx="14" fill="#fff"/>
-  <text x="57" y="64" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#da2b4d">S</text>
-  <text x="104" y="52" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="700" fill="#f0f6fc">OpenStack Contributor</text>
-  <text x="104" y="77" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#8b949e">Stackalytics · sakumbha</text>
-  <rect x="816" y="35" width="126" height="34" rx="17" fill="#0d3b20" stroke="#238636"/>
-  <text x="879" y="58" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#56d364">↗ Upstream</text>
+  <text x="24" y="44" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="22" font-weight="700" fill="#f0f6fc">Sahil Kumbhar</text>
+  <text x="24" y="68" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13" fill="#8b949e">@sakumbha · OpenStack contributions via Stackalytics</text>
 
-  <!-- Left metric -->
-  <text x="32" y="135" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#8b949e">TOTAL PATCH SETS</text>
-  <text x="32" y="188" font-family="Arial,Helvetica,sans-serif" font-size="52" font-weight="700" fill="#f0f6fc">102</text>
-  <text x="34" y="214" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#8b949e">OpenStack contribution activity</text>
-  <text x="34" y="255" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#c9d1d9">Glance → Manila</text>
+  <!-- Summary chips (no companies) -->
+  <g font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+    <rect x="586" y="30" width="120" height="44" rx="10" fill="#161b22" stroke="#30363d"/>
+    <text x="646" y="50" text-anchor="middle" font-size="18" font-weight="700" fill="#f0f6fc">102</text>
+    <text x="646" y="66" text-anchor="middle" font-size="10.5" fill="#8b949e">PATCH SETS</text>
 
-  <line x1="300" y1="106" x2="300" y2="268" stroke="#30363d"/>
+    <rect x="716" y="30" width="120" height="44" rx="10" fill="#161b22" stroke="#30363d"/>
+    <text x="776" y="50" text-anchor="middle" font-size="18" font-weight="700" fill="#f0f6fc">5</text>
+    <text x="776" y="66" text-anchor="middle" font-size="10.5" fill="#8b949e">PROJECTS</text>
+  </g>
 
-  <!-- Projects -->
-  <text x="330" y="135" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#8b949e">CONTRIBUTIONS BY PROJECT</text>
+  <line x1="24" y1="92" x2="836" y2="92" stroke="#30363d"/>
 
-  <text x="330" y="169" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">Glance</text>
-  <text x="900" y="169" text-anchor="end" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">35</text>
-  <rect x="330" y="181" width="570" height="12" rx="6" fill="#21262d"/>
-  <rect x="330" y="181" width="267" height="12" rx="6" fill="url(#blue)"/>
-  <text x="914" y="191" font-family="Arial,Helvetica,sans-serif" font-size="12" fill="#8b949e">34%</text>
+  <!-- Panels -->
+  <rect x="24" y="104" width="396.0" height="228" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="40" y="128" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Patch sets over time</text>
+  <rect x="47.5" y="289.4" width="18.0" height="6.6" rx="2" fill="url(#accentV)"/><rect x="80.6" y="269.6" width="18.0" height="26.4" rx="2" fill="url(#accentV)"/><rect x="113.7" y="269.6" width="18.0" height="26.4" rx="2" fill="url(#accentV)"/><rect x="146.8" y="183.7" width="18.0" height="112.3" rx="2" fill="url(#accentV)"/><rect x="179.9" y="243.1" width="18.0" height="52.9" rx="2" fill="url(#accentV)"/><rect x="213.0" y="229.9" width="18.0" height="66.1" rx="2" fill="url(#accentV)"/><rect x="246.1" y="170.4" width="18.0" height="125.6" rx="2" fill="url(#accentV)"/><rect x="279.2" y="289.4" width="18.0" height="6.6" rx="2" fill="url(#accentV)"/><rect x="312.3" y="223.3" width="18.0" height="72.7" rx="2" fill="url(#accentV)"/><rect x="345.4" y="269.6" width="18.0" height="26.4" rx="2" fill="url(#accentV)"/><rect x="378.5" y="144.0" width="18.0" height="152.0" rx="2" fill="url(#accentV)"/>
+  <line x1="40" y1="296.0" x2="404.0" y2="296.0" stroke="#21262d"/><text x="40" y="312.0" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5" fill="#8b949e">2026-01</text><text x="404.0" y="312.0" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5" fill="#8b949e">2026-11</text>
 
-  <text x="330" y="226" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">Manila</text>
-  <text x="900" y="226" text-anchor="end" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0f6fc">55</text>
-  <rect x="330" y="238" width="570" height="12" rx="6" fill="#21262d"/>
-  <rect x="330" y="238" width="420" height="12" rx="6" fill="url(#green)"/>
-  <text x="914" y="248" font-family="Arial,Helvetica,sans-serif" font-size="12" fill="#8b949e">54%</text>
+  <rect x="440.0" y="104" width="396.0" height="228" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="456.0" y="128" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Projects</text>
+  <text x="456.0" y="152" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Manila</text>
+  <text x="820.0" y="152" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12.5" fill="#c9d1d9">55 · 54%</text>
+  <rect x="456.0" y="160" width="364.0" height="8" rx="4" fill="#21262d"/>
+  <rect x="456.0" y="160" width="364" height="8" rx="4" fill="url(#accentH)"/>
+  <text x="456.0" y="186" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Glance</text>
+  <text x="820.0" y="186" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12.5" fill="#c9d1d9">35 · 34%</text>
+  <rect x="456.0" y="194" width="364.0" height="8" rx="4" fill="#21262d"/>
+  <rect x="456.0" y="194" width="231" height="8" rx="4" fill="url(#accentH)"/>
+  <text x="456.0" y="220" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Glance Store</text>
+  <text x="820.0" y="220" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12.5" fill="#c9d1d9">7 · 7%</text>
+  <rect x="456.0" y="228" width="364.0" height="8" rx="4" fill="#21262d"/>
+  <rect x="456.0" y="228" width="46" height="8" rx="4" fill="url(#accentH)"/>
+  <text x="456.0" y="254" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Glance Specs</text>
+  <text x="820.0" y="254" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12.5" fill="#c9d1d9">4 · 4%</text>
+  <rect x="456.0" y="262" width="364.0" height="8" rx="4" fill="#21262d"/>
+  <rect x="456.0" y="262" width="26" height="8" rx="4" fill="url(#accentH)"/>
+  <text x="456.0" y="288" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#f0f6fc">Other</text>
+  <text x="820.0" y="288" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12.5" fill="#c9d1d9">1 · 1%</text>
+  <rect x="456.0" y="296" width="364.0" height="8" rx="4" fill="#21262d"/>
+  <rect x="456.0" y="296" width="6" height="8" rx="4" fill="url(#accentH)"/>
 
-  <a href="https://stackalytics.opensteak.fr/?metric=patchsets&amp;release=2027.1+Indri&amp;release=2026.2+Hibiscus&amp;release=2026.1+Gazpacho&amp;namespace=&amp;project=&amp;company=&amp;person=a%3A38762">
-    <rect x="690" y="262" width="250" height="28" rx="14" fill="none" stroke="#484f58"/>
-    <text x="815" y="281" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="600" fill="#c9d1d9">View full Stackalytics stats ↗</text>
+  <!-- Footer -->
+  <text x="24" y="364" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="11" fill="#8b949e">all-time · Data: Stackalytics (opensteak) · auto-updated</text>
+  <a href="https://stackalytics.opensteak.fr/?metric=patchsets&amp;release=&amp;namespace=&amp;project=&amp;company=&amp;person=a%3A38762" target="_blank">
+    <text x="836" y="364" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="11.5" font-weight="600" fill="#58a6ff">View full stats &#8599;</text>
   </a>
-
-  <!-- Tiny note -->
-  <text x="32" y="285" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#6e7681">Data: Stackalytics (opensteak) · updated by GitHub Actions</text>
 </svg>
