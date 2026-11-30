@@ -35,7 +35,7 @@ Replace `openstack-stats` if you choose a different repository name.
 | `STACKALYTICS_PERSON` | `a:38762` | Internal person id used by the instance |
 | `STACKALYTICS_USER` | `sakumbha` | Display label on the card |
 | `STACKALYTICS_METRIC` | `patchsets` | One of: `commits`, `loc`, `reviews`, `core_reviews`, `approvals`, `patchsets` |
-| `STACKALYTICS_RELEASES` | `2027.1 Indri,2026.2 Hibiscus,2026.1 Gazpacho` | Comma-separated release labels to include |
+| `STACKALYTICS_RELEASES` | *(empty = all-time)* | Comma-separated release labels. Leave empty to report all-time; the full release list is auto-discovered, so new releases are picked up automatically and you never need to update it. |
 
 > Tip: find your person id by opening your profile on
 > <https://stackalytics.opensteak.fr>; the URL contains `person=a:<number>`.
